@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frenchie Dash</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: sans-serif;
+    background: #a2d5f2;
+  }
+
+  canvas {
+    display: block;
+    background: linear-gradient(to top, #70c1b3, #a2d5f2);
+  }
+
+  #score {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    font-size: 24px;
+    color: white;
+    font-weight: bold;
+    text-shadow: 2px 2px 4px #000;
+  }
+</style>
+</head>
+<body>
+<div id="score">Bones: 0</div>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let gameSpeed = 5;
+let laneWidth = canvas.width / 3;
+let lanes = [laneWidth/2, laneWidth*1.5, laneWidth*2.5];
+let currentLane = 1; // start in middle lane
+let score = 0;
+let bones = [];
+let obstacles = [];
+let gameOver = false;
+
+const frenchie = {
+  x: lanes[currentLane],
+  y: canvas.height - 150,
+  width: 80,
+  height: 80,
+  color: "#F4A261",
+};
+
+// Handle touch/swipe controls
+let touchStartX = null;
+
+canvas.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+});
+
+canvas.addEventListener('touchend', e => {
+  if (!touchStartX) return;
+  let touchEndX = e.changedTouches[0].clientX;
+  let dx = touchEndX - touchStartX;
+  if (dx > 50 && currentLane < 2) currentLane++; // swipe right
+  else if (dx < -50 && currentLane > 0) currentLane--; // swipe left
+  touchStartX = null;
+});
+
+// Keyboard controls for desktop testing
+document.addEventListener('keydown', e => {
+  if(e.key === 'ArrowLeft' && currentLane > 0) currentLane--;
+  if(e.key === 'ArrowRight' && currentLane < 2) currentLane++;
+});
+
+// Bone collectible
+class Bone {
+  constructor() {
+    this.x = lanes[Math.floor(Math.random() * 3)];
+    this.y = -50;
+    this.width = 40;
+    this.height = 40;
+  }
+  update() { this.y += gameSpeed; }
+  draw() {
+    ctx.fillStyle = "#FFF";
+    ctx.beginPath();
+    ctx.moveTo(this.x, this.y);
+    ctx.lineTo(this.x+20, this.y+40);
+    ctx.lineTo(this.x-20, this.y+40);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// Obstacles
+class Obstacle {
+  constructor() {
+    this.x = lanes[Math.floor(Math.random() * 3)];
+    this.y = -50;
+    this.width = 60;
+    this.height = 60;
+    this.color = "#E63946";
+  }
+  update() { this.y += gameSpeed; }
+  draw() {
+    ctx.fillStyle = this.color;
+    ctx.fillRect(this.x-30, this.y-30, this.width, this.height);
+  }
+}
+
+function spawnBones() {
+  if(Math.random() < 0.02) bones.push(new Bone());
+}
+
+function spawnObstacles() {
+  if(Math.random() < 0.015) obstacles.push(new Obstacle());
+}
+
+function checkCollision(a, b) {
+  return !(b.x - b.width/2 > a.x + a.width/2 ||
+           b.x + b.width/2 < a.x - a.width/2 ||
+           b.y - b.height/2 > a.y + a.height/2 ||
+           b.y + b.height/2 < a.y - a.height/2);
+}
+
+function update() {
+  if(gameOver) return;
+  frenchie.x = lanes[currentLane];
+  
+  spawnBones();
+  spawnObstacles();
+  
+  bones.forEach((bone, index) => {
+    bone.update();
+    if(checkCollision(frenchie, bone)) {
+      score++;
+      bones.splice(index, 1);
+      document.getElementById('score').innerText = `Bones: ${score}`;
+    }
+    if(bone.y > canvas.height) bones.splice(index,1);
+  });
+  
+  obstacles.forEach((obstacle, index) => {
+    obstacle.update();
+    if(checkCollision(frenchie, obstacle)) {
+      gameOver = true;
+      alert("Oh no! The Frenchie hit an obstacle! Game Over. Score: " + score);
+      window.location.reload();
+    }
+    if(obstacle.y > canvas.height) obstacles.splice(index,1);
+  });
+}
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  
+  // Draw lanes
+  ctx.strokeStyle = "rgba(255,255,255,0.3)";
+  ctx.lineWidth = 2;
+  for(let i=1; i<3; i++){
+    ctx.beginPath();
+    ctx.moveTo(laneWidth*i,0);
+    ctx.lineTo(laneWidth*i,canvas.height);
+    ctx.stroke();
+  }
+  
+  // Draw frenchie
+  ctx.fillStyle = frenchie.color;
+  ctx.beginPath();
+  ctx.arc(frenchie.x, frenchie.y, frenchie.width/2, 0, Math.PI*2);
+  ctx.fill();
+  
+  bones.forEach(bone => bone.draw());
+  obstacles.forEach(obs => obs.draw());
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
